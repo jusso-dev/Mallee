@@ -1,0 +1,52 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Near-black background, eucalypt green accent */
+  --background: 140 8% 8%;
+  --foreground: 140 5% 92%;
+  --card: 140 8% 10%;
+  --card-foreground: 140 5% 92%;
+  --muted: 140 6% 14%;
+  --muted-foreground: 140 4% 65%;
+  --border: 140 6% 18%;
+  --input: 140 6% 16%;
+  --ring: 140 35% 35%;
+  --primary: 140 35% 35%;
+  --primary-foreground: 140 5% 95%;
+  --secondary: 140 6% 18%;
+  --secondary-foreground: 140 5% 92%;
+  --accent: 140 30% 28%;
+  --accent-foreground: 140 5% 95%;
+  --destructive: 0 70% 45%;
+  --destructive-foreground: 0 0% 100%;
+  --radius: 0.5rem;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+  table {
+    @apply text-sm;
+  }
+  th {
+    @apply text-left font-medium text-muted-foreground;
+  }
+}
+
+@layer components {
+  .sev-badge {
+    @apply inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold uppercase tracking-wide;
+  }
+  .sev-badge.sev-critical { background: hsl(0 75% 55% / 0.18); color: hsl(0 75% 75%); }
+  .sev-badge.sev-high     { background: hsl(20 90% 55% / 0.18); color: hsl(20 90% 70%); }
+  .sev-badge.sev-medium   { background: hsl(40 90% 55% / 0.18); color: hsl(40 90% 70%); }
+  .sev-badge.sev-low      { background: hsl(200 70% 55% / 0.18); color: hsl(200 70% 75%); }
+  .sev-badge.sev-none     { background: hsl(140 10% 50% / 0.18); color: hsl(140 10% 75%); }
+}

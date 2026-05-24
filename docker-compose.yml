@@ -1,0 +1,39 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mallee
+      POSTGRES_PASSWORD: mallee
+      POSTGRES_DB: mallee
+    ports:
+      - "5432:5432"
+    volumes:
+      - mallee_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mallee -d mallee"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://mallee:mallee@postgres:5432/mallee
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-change-me-in-production-please-and-use-32-chars-or-more}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-Mallee <notifications@mallee.local>}
+      OSV_API_URL: https://api.osv.dev/v1
+      ANALYSIS_INTERVAL_MINUTES: ${ANALYSIS_INTERVAL_MINUTES:-60}
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    command: sh -c "node src/db/migrate.cjs && node server.js"
+
+volumes:
+  mallee_pg:
