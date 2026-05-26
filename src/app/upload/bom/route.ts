@@ -34,6 +34,7 @@ export async function POST(req: Request) {
     projectVersion,
     sbomBody,
     contentType: file.type,
+    filename: file.name,
   });
 
   try {

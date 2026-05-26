@@ -74,6 +74,22 @@ export default async function DashboardPage() {
     .orderBy(desc(count(componentOccurrences.id)))
     .limit(8);
 
+  const topEpss = await db
+    .select({
+      id: findings.id,
+      sourceId: vulnerabilities.sourceId,
+      score: vulnerabilities.epssScore,
+      percentile: vulnerabilities.epssPercentile,
+      componentName: components.name,
+      componentVersion: components.version,
+    })
+    .from(findings)
+    .innerJoin(vulnerabilities, eq(vulnerabilities.id, findings.vulnerabilityId))
+    .innerJoin(components, eq(components.id, findings.componentId))
+    .where(and(eq(findings.organisationId, orgId), eq(findings.state, "active")))
+    .orderBy(desc(vulnerabilities.epssScore))
+    .limit(10);
+
   return (
     <div className="space-y-6">
       <div>
@@ -144,6 +160,37 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Highest EPSS findings</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {topEpss.filter((f) => f.score != null).length === 0 ? (
+            <p className="text-sm text-muted-foreground">No EPSS scores yet.</p>
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {topEpss
+                .filter((f) => f.score != null)
+                .map((f) => (
+                  <li key={f.id} className="flex items-center justify-between gap-4">
+                    <div>
+                      <Link href={`/findings/${f.id}`} className="hover:underline">
+                        {f.sourceId}
+                      </Link>
+                      <div className="text-xs text-muted-foreground">
+                        {f.componentName}@{f.componentVersion}
+                      </div>
+                    </div>
+                    <span className="tabular-nums text-muted-foreground">
+                      {((f.score ?? 0) * 100).toFixed(1)}%
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

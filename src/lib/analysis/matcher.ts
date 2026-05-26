@@ -8,7 +8,7 @@ import {
   type Component,
 } from "@/db/schema";
 import { vulnSources } from "@/lib/vuln-sources/registry";
-import type { NormalisedVulnerability } from "@/lib/vuln-sources/interface";
+import type { NormalisedVulnerability, Severity } from "@/lib/vuln-sources/interface";
 
 export type AnalysisOptions = {
   organisationId: string;
@@ -45,6 +45,8 @@ async function upsertVulnerability(v: NormalisedVulnerability): Promise<string> 
           cvssVector: v.cvssVector,
           cvssScore: v.cvssScore,
           severity: v.severity,
+          epssScore: v.epssScore,
+          epssPercentile: v.epssPercentile,
           cwe: v.cwe,
           publishedAt: v.publishedAt,
           modifiedAt: v.modifiedAt,
@@ -67,6 +69,8 @@ async function upsertVulnerability(v: NormalisedVulnerability): Promise<string> 
       cvssVector: v.cvssVector,
       cvssScore: v.cvssScore,
       severity: v.severity,
+      epssScore: v.epssScore,
+      epssPercentile: v.epssPercentile,
       cwe: v.cwe,
       publishedAt: v.publishedAt,
       modifiedAt: v.modifiedAt,
@@ -75,6 +79,55 @@ async function upsertVulnerability(v: NormalisedVulnerability): Promise<string> 
     })
     .returning({ id: vulnerabilities.id });
   return inserted.id;
+}
+
+const SEVERITY_RANK: Record<Severity, number> = {
+  none: 0,
+  low: 1,
+  medium: 2,
+  high: 3,
+  critical: 4,
+};
+
+export async function applyEnrichment(
+  vulnId: string,
+  base: NormalisedVulnerability
+): Promise<void> {
+  for (const source of vulnSources) {
+    if (!source.enrich) continue;
+    const patch = await source.enrich(base);
+    if (Object.keys(patch).length === 0) continue;
+    const [current] = await db
+      .select({
+        cvssVector: vulnerabilities.cvssVector,
+        cvssScore: vulnerabilities.cvssScore,
+        severity: vulnerabilities.severity,
+      })
+      .from(vulnerabilities)
+      .where(eq(vulnerabilities.id, vulnId))
+      .limit(1);
+    if (!current) continue;
+    const incomingSeverity = patch.severity ?? current.severity;
+    const keepSeverity =
+      SEVERITY_RANK[incomingSeverity] >= SEVERITY_RANK[current.severity]
+        ? incomingSeverity
+        : current.severity;
+    const keepScore =
+      patch.cvssScore != null && (current.cvssScore == null || patch.cvssScore > current.cvssScore)
+        ? patch.cvssScore
+        : current.cvssScore;
+    await db
+      .update(vulnerabilities)
+      .set({
+        cvssVector:
+          keepScore === patch.cvssScore && patch.cvssVector
+            ? patch.cvssVector
+            : current.cvssVector,
+        cvssScore: keepScore,
+        severity: keepSeverity,
+      })
+      .where(eq(vulnerabilities.id, vulnId));
+  }
 }
 
 async function loadComponents(opts: AnalysisOptions): Promise<Component[]> {
@@ -129,6 +182,7 @@ export async function runAnalysis(opts: AnalysisOptions): Promise<AnalysisResult
           .limit(1);
         const wasNew = before.length === 0;
         const vulnId = await upsertVulnerability(vuln);
+        await applyEnrichment(vulnId, vuln);
         if (wasNew) vulnerabilitiesAdded += 1;
 
         // Findings are globally deduplicated per (vulnerability, component).

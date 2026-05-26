@@ -26,7 +26,7 @@ export type ParsedDependency = {
 };
 
 export type ParsedSbom = {
-  format: "cyclonedx";
+  format: "cyclonedx" | "spdx";
   specVersion: string;
   components: ParsedComponent[];
   dependencies: ParsedDependency[];
@@ -48,7 +48,7 @@ const PURL_ECOSYSTEM_MAP: Record<string, string> = {
   rpm: "redhat",
 };
 
-function ecosystemFromPurl(purl: string | null): string | null {
+export function ecosystemFromPurl(purl: string | null): string | null {
   if (!purl) return null;
   const match = /^pkg:([^/]+)\//.exec(purl);
   if (!match) return null;

@@ -14,7 +14,8 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "seed": "tsx scripts/seed.ts",
-    "smoke": "tsx tests/smoke.ts"
+    "smoke": "tsx tests/smoke.ts",
+    "test:phase2": "tsx tests/phase2.ts"
   },
   "dependencies": {
     "@cyclonedx/cyclonedx-library": "^6.11.0",

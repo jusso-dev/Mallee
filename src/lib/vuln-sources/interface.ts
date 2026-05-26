@@ -49,6 +49,9 @@ export interface VulnSource {
   /** Look up vulnerabilities affecting a specific component. */
   lookupComponent(c: ComponentLookup): Promise<LookupResult>;
 
+  /** Enrich an already matched vulnerability without creating a new finding. */
+  enrich?(vuln: NormalisedVulnerability): Promise<Partial<NormalisedVulnerability>>;
+
   /** Pull all vulnerabilities modified since the given timestamp. */
   modifiedSince?(since: Date): Promise<NormalisedVulnerability[]>;
 }

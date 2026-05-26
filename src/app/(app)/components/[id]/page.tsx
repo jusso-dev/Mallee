@@ -14,6 +14,7 @@ import { requireSession } from "@/lib/auth-helpers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { SeverityBadge } from "@/components/severity-badge";
+import { EpssBadge } from "@/components/epss-badge";
 
 export default async function ComponentPage({
   params,
@@ -49,6 +50,8 @@ export default async function ComponentPage({
       severity: vulnerabilities.severity,
       title: vulnerabilities.title,
       cvssScore: vulnerabilities.cvssScore,
+      epssScore: vulnerabilities.epssScore,
+      epssPercentile: vulnerabilities.epssPercentile,
     })
     .from(findings)
     .innerJoin(vulnerabilities, eq(vulnerabilities.id, findings.vulnerabilityId))
@@ -112,6 +115,7 @@ export default async function ComponentPage({
                   <TH>Severity</TH>
                   <TH>Vulnerability</TH>
                   <TH>CVSS</TH>
+                  <TH>EPSS</TH>
                 </TR>
               </THead>
               <TBody>
@@ -125,6 +129,7 @@ export default async function ComponentPage({
                       <div className="text-xs text-muted-foreground">{f.title}</div>
                     </TD>
                     <TD>{f.cvssScore?.toFixed(1) ?? "—"}</TD>
+                    <TD><EpssBadge score={f.epssScore} percentile={f.epssPercentile} /></TD>
                   </TR>
                 ))}
               </TBody>

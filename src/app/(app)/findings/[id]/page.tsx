@@ -14,6 +14,7 @@ import {
 import { requireSession } from "@/lib/auth-helpers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SeverityBadge } from "@/components/severity-badge";
+import { EpssBadge } from "@/components/epss-badge";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/utils";
 import { AnalysisForm } from "./analysis-form";
@@ -38,6 +39,8 @@ export default async function FindingDetail({
       description: vulnerabilities.description,
       cvssScore: vulnerabilities.cvssScore,
       cvssVector: vulnerabilities.cvssVector,
+      epssScore: vulnerabilities.epssScore,
+      epssPercentile: vulnerabilities.epssPercentile,
       severity: vulnerabilities.severity,
       references: vulnerabilities.references,
       publishedAt: vulnerabilities.publishedAt,
@@ -96,6 +99,10 @@ export default async function FindingDetail({
               <span className="text-muted-foreground">CVSS:</span>{" "}
               {row.cvssScore?.toFixed(1) ?? "—"}{" "}
               <span className="font-mono text-xs text-muted-foreground">{row.cvssVector ?? ""}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground">EPSS:</span>
+              <EpssBadge score={row.epssScore} percentile={row.epssPercentile} />
             </div>
             <div>
               <span className="text-muted-foreground">Published:</span>{" "}

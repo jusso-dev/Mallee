@@ -7,6 +7,7 @@ import {
   projectVersions,
 } from "@/db/schema";
 import { parseCycloneDx, computeDependencyPaths, type ParsedSbom } from "./cyclonedx-parser";
+import { parseSpdx } from "./spdx-parser";
 
 export type IngestInput = {
   organisationId: string;
@@ -14,6 +15,7 @@ export type IngestInput = {
   projectVersion: string;
   sbomBody: string;
   contentType?: string;
+  filename?: string;
 };
 
 export type IngestResult = {
@@ -25,7 +27,7 @@ export type IngestResult = {
 };
 
 export async function ingestSbom(input: IngestInput): Promise<IngestResult> {
-  const sbom = parseCycloneDx(input.sbomBody, input.contentType);
+  const sbom = parseSbom(input.sbomBody, input.contentType, input.filename);
 
   // Find or create the project (deduplicated by org + name).
   let [project] = await db
@@ -58,7 +60,7 @@ export async function ingestSbom(input: IngestInput): Promise<IngestResult> {
     .values({
       projectId: project.id,
       version: input.projectVersion,
-      sbomFormat: "cyclonedx",
+      sbomFormat: sbom.format,
       sbomSpecVersion: sbom.specVersion,
       isLatest: true,
     })
@@ -160,4 +162,31 @@ export async function ingestSbom(input: IngestInput): Promise<IngestResult> {
     componentsCreated,
     componentsReused,
   };
+}
+
+export function parseSbom(raw: string, contentType?: string, filename?: string): ParsedSbom {
+  const lowerType = contentType?.toLowerCase() ?? "";
+  const lowerName = filename?.toLowerCase() ?? "";
+  const trimmed = raw.trimStart();
+  const looksSpdxJson =
+    trimmed.startsWith("{") &&
+    (() => {
+      try {
+        const doc = JSON.parse(raw) as Record<string, unknown>;
+        return typeof doc.spdxVersion === "string" || Array.isArray(doc.packages);
+      } catch {
+        return false;
+      }
+    })();
+  if (
+    lowerType.includes("spdx") ||
+    lowerName.endsWith(".spdx") ||
+    lowerName.endsWith(".spdx.json") ||
+    lowerName.endsWith(".spdx.txt") ||
+    looksSpdxJson ||
+    /^SPDXVersion:\s*SPDX-2\.[23]/m.test(raw)
+  ) {
+    return parseSpdx(raw, contentType);
+  }
+  return parseCycloneDx(raw, contentType);
 }

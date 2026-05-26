@@ -36,6 +36,7 @@ export async function POST(req: Request) {
   let projectName = url.searchParams.get("projectName") ?? "";
   let projectVersion = url.searchParams.get("projectVersion") ?? "";
   let sbomBody = "";
+  let filename: string | undefined;
 
   if (contentType.includes("multipart/form-data")) {
     const form = await req.formData();
@@ -45,6 +46,7 @@ export async function POST(req: Request) {
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "bom file missing" }, { status: 400 });
     }
+    filename = file.name;
     sbomBody = await file.text();
   } else if (contentType.includes("application/json")) {
     const body = (await req.json()) as {
@@ -76,6 +78,7 @@ export async function POST(req: Request) {
     projectVersion,
     sbomBody,
     contentType,
+    filename,
   });
 
   // Queue analysis and policy evaluation. The HTTP response returns the moment
