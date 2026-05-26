@@ -28,6 +28,9 @@ export async function createPolicy(form: FormData) {
   if (epssThreshold !== null && epssThreshold !== "") {
     conditions.epssThreshold = Number(epssThreshold);
   }
+  if (form.get("requireReachable") === "on") {
+    conditions.requireReachable = true;
+  }
   const disallowed = splitList(String(form.get("disallowedLicenses") ?? ""));
   if (disallowed.length) conditions.disallowedLicenses = disallowed;
   const allowed = splitList(String(form.get("allowedLicensesOnly") ?? ""));

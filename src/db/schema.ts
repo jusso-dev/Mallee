@@ -97,6 +97,21 @@ export const analysisRunTriggerEnum = pgEnum("analysis_run_trigger", [
   "upload",
 ]);
 
+export const watchedSourceKindEnum = pgEnum("watched_source_kind", ["git", "oci"]);
+export const watchedSourceStatusEnum = pgEnum("watched_source_status", [
+  "pending",
+  "success",
+  "failed",
+]);
+export const gitProviderEnum = pgEnum("git_provider", ["github"]);
+export const remediationPrStateEnum = pgEnum("remediation_pr_state", [
+  "planned",
+  "open",
+  "merged",
+  "closed",
+  "failed",
+]);
+
 // ---------------------------------------------------------------------------
 // Organisations
 // ---------------------------------------------------------------------------
@@ -432,6 +447,205 @@ export const analysisRuns = pgTable("analysis_runs", {
 });
 
 // ---------------------------------------------------------------------------
+// Phase 3: generated sources, reachability, image layers, SSO, remediation
+// ---------------------------------------------------------------------------
+
+export const watchedSources = pgTable(
+  "watched_sources",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    kind: watchedSourceKindEnum("kind").notNull(),
+    url: text("url").notNull(),
+    credentialsEncrypted: text("credentials_encrypted"),
+    refreshIntervalMinutes: integer("refresh_interval_minutes").notNull().default(1440),
+    lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+    lastStatus: watchedSourceStatusEnum("last_status").notNull().default("pending"),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    projectIdx: index("watched_sources_project_idx").on(t.projectId),
+  })
+);
+
+export const imageLayers = pgTable(
+  "image_layers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectVersionId: uuid("project_version_id").references(() => projectVersions.id, {
+      onDelete: "cascade",
+    }),
+    imageRef: text("image_ref").notNull(),
+    digest: text("digest").notNull(),
+    mediaType: text("media_type"),
+    sizeBytes: integer("size_bytes"),
+    reusedCount: integer("reused_count").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    digestIdx: uniqueIndex("image_layers_digest_idx").on(t.digest),
+    versionIdx: index("image_layers_version_idx").on(t.projectVersionId),
+  })
+);
+
+export const imageLayerBinaries = pgTable(
+  "image_layer_binaries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    imageLayerId: uuid("image_layer_id")
+      .notNull()
+      .references(() => imageLayers.id, { onDelete: "cascade" }),
+    componentOccurrenceId: uuid("component_occurrence_id").references(() => componentOccurrences.id, {
+      onDelete: "set null",
+    }),
+    path: text("path").notNull(),
+    sha256: text("sha256").notNull(),
+    detectedComponent: text("detected_component").notNull(),
+    detectedVersion: text("detected_version"),
+    evidence: jsonb("evidence").notNull().default(sql`'{}'::jsonb`),
+  },
+  (t) => ({
+    layerIdx: index("image_layer_binaries_layer_idx").on(t.imageLayerId),
+  })
+);
+
+export const findingReachability = pgTable(
+  "finding_reachability",
+  {
+    findingId: uuid("finding_id")
+      .notNull()
+      .references(() => findings.id, { onDelete: "cascade" }),
+    projectVersionId: uuid("project_version_id")
+      .notNull()
+      .references(() => projectVersions.id, { onDelete: "cascade" }),
+    reachable: boolean("reachable").notNull(),
+    entrypoint: text("entrypoint"),
+    evidenceJson: jsonb("evidence_json").notNull().default(sql`'{}'::jsonb`),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.findingId, t.projectVersionId] }),
+    reachableIdx: index("finding_reachability_reachable_idx").on(t.reachable),
+  })
+);
+
+export const ssoProviders = pgTable(
+  "sso_providers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organisationId: uuid("organisation_id")
+      .notNull()
+      .references(() => organisations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    discoveryUrl: text("discovery_url").notNull(),
+    clientId: text("client_id").notNull(),
+    clientSecretEncrypted: text("client_secret_encrypted").notNull(),
+    emailDomain: text("email_domain"),
+    defaultRole: roleEnum("default_role").notNull().default("read_only"),
+    groupRoleMap: jsonb("group_role_map").notNull().default(sql`'{}'::jsonb`),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    orgIdx: index("sso_providers_org_idx").on(t.organisationId),
+  })
+);
+
+export const samlProviders = pgTable(
+  "saml_providers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organisationId: uuid("organisation_id")
+      .notNull()
+      .references(() => organisations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    metadataXml: text("metadata_xml").notNull(),
+    ssoUrl: text("sso_url").notNull(),
+    certificate: text("certificate").notNull(),
+    defaultRole: roleEnum("default_role").notNull().default("read_only"),
+    groupRoleMap: jsonb("group_role_map").notNull().default(sql`'{}'::jsonb`),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    orgIdx: index("saml_providers_org_idx").on(t.organisationId),
+  })
+);
+
+export const gitProviderInstallations = pgTable(
+  "git_provider_installations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organisationId: uuid("organisation_id")
+      .notNull()
+      .references(() => organisations.id, { onDelete: "cascade" }),
+    provider: gitProviderEnum("provider").notNull().default("github"),
+    installationId: text("installation_id").notNull(),
+    accountLogin: text("account_login").notNull(),
+    accessTokenEncrypted: text("access_token_encrypted"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    orgProviderIdx: uniqueIndex("git_provider_installations_org_provider_idx").on(
+      t.organisationId,
+      t.provider,
+      t.installationId
+    ),
+  })
+);
+
+export const projectRepositories = pgTable(
+  "project_repositories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    installationId: uuid("installation_id").references(() => gitProviderInstallations.id, {
+      onDelete: "set null",
+    }),
+    provider: gitProviderEnum("provider").notNull().default("github"),
+    owner: text("owner").notNull(),
+    repo: text("repo").notNull(),
+    defaultBranch: text("default_branch").notNull().default("main"),
+    manifestPath: text("manifest_path"),
+    ecosystem: text("ecosystem"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    projectIdx: index("project_repositories_project_idx").on(t.projectId),
+  })
+);
+
+export const findingRemediationPrs = pgTable(
+  "finding_remediation_prs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    findingId: uuid("finding_id")
+      .notNull()
+      .references(() => findings.id, { onDelete: "cascade" }),
+    projectRepositoryId: uuid("project_repository_id").references(() => projectRepositories.id, {
+      onDelete: "set null",
+    }),
+    state: remediationPrStateEnum("state").notNull().default("planned"),
+    url: text("url"),
+    branchName: text("branch_name"),
+    ecosystem: text("ecosystem").notNull(),
+    fromVersion: text("from_version"),
+    toVersion: text("to_version"),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    findingIdx: index("finding_remediation_prs_finding_idx").on(t.findingId),
+  })
+);
+
+// ---------------------------------------------------------------------------
 // Relations
 // ---------------------------------------------------------------------------
 
@@ -443,6 +657,9 @@ export const organisationsRelations = relations(organisations, ({ many }) => ({
   policies: many(policies),
   notificationRules: many(notificationRules),
   apiTokens: many(apiTokens),
+  ssoProviders: many(ssoProviders),
+  samlProviders: many(samlProviders),
+  gitProviderInstallations: many(gitProviderInstallations),
 }));
 
 export const usersRelations = relations(users, ({ one }) => ({
@@ -463,6 +680,8 @@ export const projectsRelations = relations(projects, ({ one, many }) => ({
     relationName: "parent",
   }),
   versions: many(projectVersions),
+  watchedSources: many(watchedSources),
+  repositories: many(projectRepositories),
 }));
 
 export const projectVersionsRelations = relations(projectVersions, ({ one, many }) => ({
@@ -472,6 +691,8 @@ export const projectVersionsRelations = relations(projectVersions, ({ one, many 
   }),
   occurrences: many(componentOccurrences),
   policyViolations: many(policyViolations),
+  reachability: many(findingReachability),
+  imageLayers: many(imageLayers),
 }));
 
 export const componentsRelations = relations(components, ({ one, many }) => ({
@@ -508,6 +729,90 @@ export const findingsRelations = relations(findings, ({ one, many }) => ({
     references: [components.id],
   }),
   analyses: many(findingAnalysis),
+  reachability: many(findingReachability),
+  remediationPrs: many(findingRemediationPrs),
+}));
+
+export const watchedSourcesRelations = relations(watchedSources, ({ one }) => ({
+  project: one(projects, {
+    fields: [watchedSources.projectId],
+    references: [projects.id],
+  }),
+}));
+
+export const imageLayersRelations = relations(imageLayers, ({ one, many }) => ({
+  projectVersion: one(projectVersions, {
+    fields: [imageLayers.projectVersionId],
+    references: [projectVersions.id],
+  }),
+  binaries: many(imageLayerBinaries),
+}));
+
+export const imageLayerBinariesRelations = relations(imageLayerBinaries, ({ one }) => ({
+  layer: one(imageLayers, {
+    fields: [imageLayerBinaries.imageLayerId],
+    references: [imageLayers.id],
+  }),
+  occurrence: one(componentOccurrences, {
+    fields: [imageLayerBinaries.componentOccurrenceId],
+    references: [componentOccurrences.id],
+  }),
+}));
+
+export const findingReachabilityRelations = relations(findingReachability, ({ one }) => ({
+  finding: one(findings, {
+    fields: [findingReachability.findingId],
+    references: [findings.id],
+  }),
+  projectVersion: one(projectVersions, {
+    fields: [findingReachability.projectVersionId],
+    references: [projectVersions.id],
+  }),
+}));
+
+export const ssoProvidersRelations = relations(ssoProviders, ({ one }) => ({
+  organisation: one(organisations, {
+    fields: [ssoProviders.organisationId],
+    references: [organisations.id],
+  }),
+}));
+
+export const samlProvidersRelations = relations(samlProviders, ({ one }) => ({
+  organisation: one(organisations, {
+    fields: [samlProviders.organisationId],
+    references: [organisations.id],
+  }),
+}));
+
+export const gitProviderInstallationsRelations = relations(gitProviderInstallations, ({ one, many }) => ({
+  organisation: one(organisations, {
+    fields: [gitProviderInstallations.organisationId],
+    references: [organisations.id],
+  }),
+  repositories: many(projectRepositories),
+}));
+
+export const projectRepositoriesRelations = relations(projectRepositories, ({ one, many }) => ({
+  project: one(projects, {
+    fields: [projectRepositories.projectId],
+    references: [projects.id],
+  }),
+  installation: one(gitProviderInstallations, {
+    fields: [projectRepositories.installationId],
+    references: [gitProviderInstallations.id],
+  }),
+  remediationPrs: many(findingRemediationPrs),
+}));
+
+export const findingRemediationPrsRelations = relations(findingRemediationPrs, ({ one }) => ({
+  finding: one(findings, {
+    fields: [findingRemediationPrs.findingId],
+    references: [findings.id],
+  }),
+  repository: one(projectRepositories, {
+    fields: [findingRemediationPrs.projectRepositoryId],
+    references: [projectRepositories.id],
+  }),
 }));
 
 export const findingAnalysisRelations = relations(findingAnalysis, ({ one }) => ({
@@ -563,3 +868,12 @@ export type NotificationRule = typeof notificationRules.$inferSelect;
 export type ApiToken = typeof apiTokens.$inferSelect;
 export type AnalysisRun = typeof analysisRuns.$inferSelect;
 export type User = typeof users.$inferSelect;
+export type WatchedSource = typeof watchedSources.$inferSelect;
+export type ImageLayer = typeof imageLayers.$inferSelect;
+export type ImageLayerBinary = typeof imageLayerBinaries.$inferSelect;
+export type FindingReachability = typeof findingReachability.$inferSelect;
+export type SsoProvider = typeof ssoProviders.$inferSelect;
+export type SamlProvider = typeof samlProviders.$inferSelect;
+export type GitProviderInstallation = typeof gitProviderInstallations.$inferSelect;
+export type ProjectRepository = typeof projectRepositories.$inferSelect;
+export type FindingRemediationPr = typeof findingRemediationPrs.$inferSelect;

@@ -8,6 +8,13 @@
       "when": 1779625307427,
       "tag": "0000_large_nightshade",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1779801952372,
+      "tag": "0001_fast_pride",
+      "breakpoints": true
     }
   ]
 }

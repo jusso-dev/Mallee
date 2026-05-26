@@ -63,6 +63,10 @@ export function PolicyForm({ canWrite }: { canWrite: boolean }) {
               <option value="fail">fail</option>
             </select>
           </div>
+          <label className="flex items-center gap-2 text-sm md:col-span-2">
+            <input name="requireReachable" type="checkbox" />
+            Only apply to reachable findings
+          </label>
           <div className="md:col-span-3 space-y-1">
             <Label>Disallowed licenses (comma separated)</Label>
             <Input name="disallowedLicenses" placeholder="GPL-3.0, AGPL-3.0" />

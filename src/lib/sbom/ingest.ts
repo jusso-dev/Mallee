@@ -18,6 +18,10 @@ export type IngestInput = {
   filename?: string;
 };
 
+export type ParsedIngestInput = Omit<IngestInput, "sbomBody" | "contentType" | "filename"> & {
+  sbom: ParsedSbom;
+};
+
 export type IngestResult = {
   projectId: string;
   projectVersionId: string;
@@ -28,7 +32,11 @@ export type IngestResult = {
 
 export async function ingestSbom(input: IngestInput): Promise<IngestResult> {
   const sbom = parseSbom(input.sbomBody, input.contentType, input.filename);
+  return ingestParsedSbom({ ...input, sbom });
+}
 
+export async function ingestParsedSbom(input: ParsedIngestInput): Promise<IngestResult> {
+  const sbom = input.sbom;
   // Find or create the project (deduplicated by org + name).
   let [project] = await db
     .select()

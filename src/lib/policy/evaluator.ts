@@ -4,6 +4,7 @@ import {
   componentOccurrences,
   components,
   findings,
+  findingReachability,
   policies,
   policyViolations,
   projectVersions,
@@ -18,6 +19,7 @@ export type PolicyConditions = {
   disallowedLicenses?: string[];
   allowedLicensesOnly?: string[];
   maxComponentAgeDays?: number;
+  requireReachable?: boolean;
 };
 
 const SEVERITY_RANK: Record<string, number> = {
@@ -77,11 +79,13 @@ export async function evaluatePoliciesForVersion(
             severity: vulnerabilities.severity,
             cvssScore: vulnerabilities.cvssScore,
             epssScore: vulnerabilities.epssScore,
+            reachable: findingReachability.reachable,
             publishedAt: vulnerabilities.publishedAt,
             vulnSourceId: vulnerabilities.sourceId,
           })
           .from(findings)
           .innerJoin(vulnerabilities, eq(vulnerabilities.id, findings.vulnerabilityId))
+          .leftJoin(findingReachability, eq(findingReachability.findingId, findings.id))
           .where(
             and(
               eq(findings.organisationId, organisationId),
@@ -141,10 +145,14 @@ function matchSecurity(
     severity: string;
     cvssScore: number | null;
     epssScore: number | null;
+    reachable: boolean | null;
     publishedAt: Date | null;
   },
   cond: PolicyConditions
 ): string | null {
+  if (cond.requireReachable && finding.reachable !== true) {
+    return null;
+  }
   if (cond.maxSeverity) {
     if (SEVERITY_RANK[finding.severity] > SEVERITY_RANK[cond.maxSeverity]) {
       return `severity ${finding.severity} exceeds max ${cond.maxSeverity}`;
@@ -192,6 +200,7 @@ export function describePolicy(p: Policy): string {
   if (cond.maxSeverity) parts.push(`severity ≤ ${cond.maxSeverity}`);
   if (cond.maxVulnAgeDays) parts.push(`vuln age ≤ ${cond.maxVulnAgeDays}d`);
   if (cond.epssThreshold != null) parts.push(`EPSS ≤ ${cond.epssThreshold}`);
+  if (cond.requireReachable) parts.push("reachable only");
   if (cond.disallowedLicenses?.length) parts.push(`deny ${cond.disallowedLicenses.join(", ")}`);
   if (cond.allowedLicensesOnly?.length)
     parts.push(`only ${cond.allowedLicensesOnly.join(", ")}`);

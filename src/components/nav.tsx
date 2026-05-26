@@ -8,10 +8,12 @@ const items = [
   { href: "/", label: "Dashboard" },
   { href: "/projects", label: "Projects" },
   { href: "/components", label: "Components" },
+  { href: "/layers", label: "Layers" },
   { href: "/findings", label: "Findings" },
   { href: "/policies", label: "Policies" },
   { href: "/notifications", label: "Notifications" },
   { href: "/settings/tokens", label: "Tokens" },
+  { href: "/settings/sso", label: "SSO" },
 ];
 
 export function Nav({ orgName, userEmail }: { orgName: string; userEmail: string }) {

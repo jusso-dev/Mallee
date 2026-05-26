@@ -6,6 +6,8 @@ import {
   componentOccurrences,
   components,
   findingAnalysis,
+  findingReachability,
+  findingRemediationPrs,
   findings,
   projectVersions,
   projects,
@@ -15,9 +17,11 @@ import { requireSession } from "@/lib/auth-helpers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SeverityBadge } from "@/components/severity-badge";
 import { EpssBadge } from "@/components/epss-badge";
+import { ReachabilityBadge } from "@/lib/reachability/badge";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/utils";
 import { AnalysisForm } from "./analysis-form";
+import { createRemediationPlan } from "./remediation-actions";
 
 export default async function FindingDetail({
   params,
@@ -73,6 +77,18 @@ export default async function FindingDetail({
     .where(eq(findingAnalysis.findingId, id))
     .orderBy(desc(findingAnalysis.updatedAt));
 
+  const reachability = await db
+    .select()
+    .from(findingReachability)
+    .where(eq(findingReachability.findingId, id))
+    .orderBy(desc(findingReachability.updatedAt));
+
+  const remediation = await db
+    .select()
+    .from(findingRemediationPrs)
+    .where(eq(findingRemediationPrs.findingId, id))
+    .orderBy(desc(findingRemediationPrs.updatedAt));
+
   return (
     <div className="space-y-6">
       <div>
@@ -103,6 +119,10 @@ export default async function FindingDetail({
             <div className="flex items-center gap-2">
               <span className="text-muted-foreground">EPSS:</span>
               <EpssBadge score={row.epssScore} percentile={row.epssPercentile} />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground">Reachability:</span>
+              <ReachabilityBadge reachable={reachability[0]?.reachable} />
             </div>
             <div>
               <span className="text-muted-foreground">Published:</span>{" "}
@@ -189,6 +209,41 @@ export default async function FindingDetail({
               </ul>
             </div>
           ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Remediation</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          {remediation.length ? (
+            <ul className="space-y-2">
+              {remediation.map((pr) => (
+                <li key={pr.id} className="rounded-md border border-border p-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-medium">PR {pr.state}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {pr.ecosystem} {pr.fromVersion ?? "?"} → {pr.toVersion ?? "?"}
+                    </span>
+                  </div>
+                  {pr.url ? (
+                    <a href={pr.url} target="_blank" rel="noreferrer" className="text-xs text-eucalypt-300 hover:underline">
+                      {pr.url}
+                    </a>
+                  ) : null}
+                  {pr.error ? <div className="text-xs text-destructive">{pr.error}</div> : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">No remediation PR has been planned.</p>
+          )}
+          <form action={createRemediationPlan.bind(null, row.findingId)}>
+            <button className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground">
+              Plan fix PR
+            </button>
+          </form>
         </CardContent>
       </Card>
     </div>

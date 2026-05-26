@@ -8,8 +8,10 @@ import {
   findings,
   policyViolations,
   policies,
+  projectRepositories,
   projectVersions,
   projects,
+  watchedSources,
   vulnerabilities,
 } from "@/db/schema";
 import { requireSession } from "@/lib/auth-helpers";
@@ -17,6 +19,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { SeverityBadge } from "@/components/severity-badge";
 import { formatDateTime } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { addProjectRepository, addWatchedSource } from "./actions";
 
 export default async function ProjectPage({
   params,
@@ -86,6 +92,16 @@ export default async function ProjectPage({
         .orderBy(desc(vulnerabilities.cvssScore))
         .limit(50)
     : [];
+
+  const watched = await db
+    .select()
+    .from(watchedSources)
+    .where(eq(watchedSources.projectId, id));
+
+  const repositories = await db
+    .select()
+    .from(projectRepositories)
+    .where(eq(projectRepositories.projectId, id));
 
   return (
     <div className="space-y-6">
@@ -200,6 +216,85 @@ export default async function ProjectPage({
           )}
         </CardContent>
       </Card>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Watched sources</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {watched.length ? (
+              <ul className="space-y-2 text-sm">
+                {watched.map((source) => (
+                  <li key={source.id} className="rounded-md border border-border p-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-mono text-xs">{source.url}</span>
+                      <span className="text-xs text-muted-foreground">{source.lastStatus}</span>
+                    </div>
+                    {source.lastError ? (
+                      <div className="mt-1 text-xs text-destructive">{source.lastError}</div>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">No watched sources.</p>
+            )}
+            <form action={addWatchedSource.bind(null, id)} className="grid gap-3 text-sm">
+              <div className="grid gap-2 md:grid-cols-2">
+                <select name="kind" className="rounded-md border border-input bg-background px-3 py-2">
+                  <option value="git">Git repository</option>
+                  <option value="oci">OCI image</option>
+                </select>
+                <Input name="refreshIntervalMinutes" type="number" defaultValue={1440} min={30} />
+              </div>
+              <Input name="url" placeholder="https://github.com/org/repo.git or nginx:latest" />
+              <Input name="credentials" type="password" placeholder="optional token" />
+              <Button type="submit">Add watched source</Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Repositories</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {repositories.length ? (
+              <ul className="space-y-2 text-sm">
+                {repositories.map((repo) => (
+                  <li key={repo.id} className="rounded-md border border-border p-2">
+                    <div className="font-medium">{repo.owner}/{repo.repo}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {repo.ecosystem ?? "any ecosystem"} · {repo.manifestPath ?? "auto manifest"}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">No repositories linked.</p>
+            )}
+            <form action={addProjectRepository.bind(null, id)} className="grid gap-3 text-sm">
+              <div className="grid gap-2 md:grid-cols-2">
+                <div>
+                  <Label htmlFor="owner">Owner</Label>
+                  <Input id="owner" name="owner" />
+                </div>
+                <div>
+                  <Label htmlFor="repo">Repo</Label>
+                  <Input id="repo" name="repo" />
+                </div>
+              </div>
+              <div className="grid gap-2 md:grid-cols-3">
+                <Input name="defaultBranch" placeholder="main" />
+                <Input name="ecosystem" placeholder="npm" />
+                <Input name="manifestPath" placeholder="package.json" />
+              </div>
+              <Button type="submit">Link repository</Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
