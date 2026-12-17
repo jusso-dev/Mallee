@@ -19,7 +19,7 @@
     "test:phase3": "tsx tests/phase3.ts"
   },
   "dependencies": {
-    "@cyclonedx/cyclonedx-library": "^6.11.0",
+    "@cyclonedx/cyclonedx-library": "^10.5.1",
     "@radix-ui/react-dialog": "^1.1.4",
     "@radix-ui/react-dropdown-menu": "^2.1.4",
     "@radix-ui/react-label": "^2.1.1",
@@ -27,34 +27,48 @@
     "@radix-ui/react-slot": "^1.1.1",
     "@radix-ui/react-tabs": "^1.1.2",
     "@radix-ui/react-toast": "^1.2.4",
-    "better-auth": "^1.1.18",
+    "better-auth": "^1.7.30",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dotenv": "^16.4.7",
-    "drizzle-orm": "^0.38.4",
-    "inngest": "^3.27.4",
+    "drizzle-orm": "^0.45.4",
+    "inngest": "^3.54.0",
     "lucide-react": "^0.469.0",
-    "next": "^15.1.4",
+    "next": "^15.5.31",
     "pg": "^8.13.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "resend": "^4.1.1",
     "tailwind-merge": "^2.6.0",
     "tailwindcss-animate": "^1.0.7",
-    "zod": "^3.24.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",
     "@types/pg": "^8.11.10",
     "@types/react": "^19.0.5",
     "@types/react-dom": "^19.0.3",
+    "ajv": "^8.18.0",
+    "ajv-formats": "^3.0.1",
+    "ajv-formats-draft2019": "^1.6.1",
     "autoprefixer": "^10.4.20",
-    "drizzle-kit": "^0.30.1",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9.18.0",
-    "eslint-config-next": "^15.1.4",
-    "postcss": "^8.5.1",
+    "eslint-config-next": "^15.5.31",
+    "postcss": "^8.5.35",
     "tailwindcss": "^3.4.17",
-    "tsx": "^4.19.2",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.3"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    },
+    "inngest": {
+      "zod": "$zod"
+    },
+    "next": {
+      "postcss": "$postcss"
+    }
   }
 }
